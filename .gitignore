@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
+
+# Large raw JSONL corpora (not needed; extracted CSV is included)
+data/*.jsonl
+
+# Local build/scratch scripts and speaker notes
+create_lab*.py
+build_lab*_pdf.py
+build_presentation.py
+exec_notebook.py
+probe_baseline.py
+Speaker_Notes.md
