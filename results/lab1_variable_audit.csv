@@ -1,0 +1,23 @@
+Feature,Missing_pct,IQR_outlier_pct,MAD_outlier_pct,Selected_imputation,Selected_clipping,Selected_transform,Interpretation
+mean_word_len,0.0,2.886465683130212,2.3733162283515075,median,iqr,none,no missing observations
+long_word_ratio,0.0,3.078896728672226,1.9884541372674793,median,iqr,none,no missing observations
+mean_sent_len,0.0,5.003207184092367,3.3354714560615775,median,iqr,none,no missing observations
+sent_len_std,0.7697241821680565,6.593406593406594,4.97737556561086,median,iqr,none,missing values require handling
+ttr,0.0,0.7055805003207184,0.5772931366260423,median,iqr,none,no missing observations
+hapax_ratio,0.0,0.7055805003207184,0.5131494547787042,median,iqr,none,no missing observations
+nominal_ratio,0.0,1.4111610006414368,0.5131494547787042,median,iqr,none,no missing observations
+comma_rate,0.0,4.297626683771648,2.886465683130212,median,iqr,none,no missing observations
+words_per_comma,0.19243104554201412,5.077120822622108,3.7917737789203083,median,iqr,none,missing values require handling
+digit_ratio,0.0,4.297626683771648,3.8486209108402822,median,iqr,none,no missing observations
+upper_ratio,0.0,6.350224502886466,5.644644002565747,median,iqr,none,no missing observations
+cyrillic_ratio,0.7055805003207184,14.276485788113696,49.8062015503876,median,iqr,none,missing values require handling
+char_entropy,0.0,4.554201411161,2.886465683130212,median,iqr,none,no missing observations
+word_entropy,0.0,2.052597819114817,1.860166773572803,median,iqr,none,no missing observations
+mean_paren_len,22.19371391917896,2.4732069249793898,1.1541632316570487,median,iqr,none,structural absence indicator evaluated
+sent_count,0.0,0.5131494547787042,0.3207184092366902,median,none,none,no missing observations
+cliche_count,0.0,1.731879409878127,0.2565747273893521,median,none,none,no missing observations
+enum_count,0.0,2.758178319435536,0.9621552277100706,median,none,none,no missing observations
+summary_count,0.0,5.388069275176395,0.0,median,none,none,no missing observations
+specific_ref_count,0.0,4.939063502245029,3.5920461834509303,median,none,none,no missing observations
+has_yo,0.0,0.0,40.923669018601665,median,none,none,no missing observations
+has_quotes,0.0,19.050673508659397,19.050673508659397,median,none,none,no missing observations

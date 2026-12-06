@@ -1,0 +1,5 @@
+A,B,A_only_correct,B_only_correct,Statistic,p,p_Holm
+IQR median indicator,Raw converged,8,8,8.0,1.0,1.0
+Polynomial C01,IQR median indicator,13,9,9.0,0.5234670639038086,1.0
+Polynomial C01,Scaling only,10,12,10.0,0.8318119049072266,1.0
+Full yeo-johnson,Scaling only,4,9,4.0,0.266845703125,1.0

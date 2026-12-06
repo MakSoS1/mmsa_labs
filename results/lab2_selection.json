@@ -1,0 +1,12 @@
+{
+  "winner": "Polynomial C01",
+  "config": {
+    "prep": "full",
+    "clean": true,
+    "indicator": true,
+    "clip": "iqr",
+    "method": "poly",
+    "C": 0.1
+  },
+  "selection": "minimum training 5-fold mean log-loss"
+}

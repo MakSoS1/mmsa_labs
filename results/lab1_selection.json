@@ -1,0 +1,10 @@
+{
+  "winner": "IQR median indicator",
+  "config": {
+    "prep": "full",
+    "clean": true,
+    "indicator": true,
+    "clip": "iqr"
+  },
+  "selection": "minimum training 5-fold mean log-loss among univariate candidates"
+}

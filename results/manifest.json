@@ -1,0 +1,9 @@
+{
+  "data/ai_human_academic_raw.csv": "305373953cfc92e605c8bee5f5a1e4e5613fe7e163807782055a7b929fb336e5",
+  "data/split_indices.npz": "4635ed1c572397606d8d48f77e32a66d534966219089a0d8b556f734445c73d0",
+  "analysis/plots.py": "fdde17f8eefb7188764110d2c43d453ed29e126c3e8e950513ba09cb4ab90e87",
+  "analysis/inference.py": "ea536cc1895619e571094a8a8ba1372cd7e6539a91a452db5c24957f3c595e93",
+  "analysis/core.py": "431893b80183dc2eafd453d7444fd663139eaad3a18e18aec8f87d98b77ef64b",
+  "analysis/network.py": "8dd7d586382963f9feabe0b8299f8b7f8e823fcd4e8a4f6e38f712b9b19fdf94",
+  "analysis/__init__.py": "f9d542c528b4d14188306ac4428a9f6a5469f86d2ba3bff45adf0349119410cc"
+}

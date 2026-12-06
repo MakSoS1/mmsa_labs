@@ -1,0 +1,3 @@
+{
+  "text": "Training-only CV selected **IQR median indicator**. On the existing holdout its log-loss is 0.1711, F1 0.9308, and ROC-AUC 0.9824; the converged raw baseline has log-loss 0.1914 and F1 0.9305. Scaling-only gives F1 0.9448, while the historical full Yeo\u2013Johnson cleaning pipeline gives 0.9330. The chosen pipeline is determined by validation log-loss, not by the number of cleaning steps or the largest observed test score. These are exploratory point estimates; paired uncertainty is evaluated in Assignment 3. Normalizing predictor distributions is not itself a requirement of logistic regression."
+}
