@@ -16,43 +16,108 @@ from PIL import Image as PILImage
 FONT='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
 BOLD='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 pdfmetrics.registerFont(TTFont('DejaVu',FONT));pdfmetrics.registerFont(TTFont('DejaVu-Bold',BOLD))
+# Embed a Helvetica-compatible family so Greek letters and statistical symbols
+# remain searchable and print consistently on machines without local fonts.
+font_dir = Path('/usr/share/fonts/truetype/liberation2')
+for face, suffix in [('ReportSans', 'Regular'), ('ReportSansBold', 'Bold')]:
+    pdfmetrics.registerFont(TTFont(face, str(font_dir / f'LiberationSans-{suffix}.ttf')))
+pdfmetrics.registerFontFamily('ReportSans', normal='ReportSans', bold='ReportSansBold')
 styles=getSampleStyleSheet()
-for s in styles.byName.values():s.fontName='DejaVu'
-styles['BodyText'].fontSize=9;styles['BodyText'].leading=13;styles['BodyText'].spaceAfter=7
-styles['Title'].fontName='DejaVu-Bold';styles['Title'].fontSize=20;styles['Title'].leading=25
-styles['Heading1'].fontName='DejaVu-Bold';styles['Heading1'].fontSize=14;styles['Heading1'].leading=18
-styles.add(ParagraphStyle('Cell',fontName='DejaVu',fontSize=7,leading=9))
-styles.add(ParagraphStyle('Caption2',fontName='DejaVu',fontSize=8,leading=11,textColor=colors.HexColor('#444444'),spaceAfter=10))
-W,H=A4;WIDTH=W-84
+for style in styles.byName.values():
+    style.fontName='ReportSans'
+styles['BodyText'].fontSize=11
+styles['BodyText'].leading=15
+styles['BodyText'].spaceAfter=7
+for role, size, leading in [('Title',21,25),('Heading1',16,20)]:
+    styles[role].fontName='ReportSansBold'
+    styles[role].fontSize=size
+    styles[role].leading=leading
+styles.add(ParagraphStyle('Cell',fontName='ReportSans',fontSize=9.5,leading=11.5))
+styles.add(ParagraphStyle('Number',parent=styles['Cell'],alignment=2))
+styles.add(ParagraphStyle('Column',parent=styles['Cell'],fontName='ReportSansBold'))
+styles.add(ParagraphStyle('Caption2',fontName='ReportSans',fontSize=10,leading=13,textColor=colors.HexColor('#303840'),spaceAfter=10))
+W,H=A4
+WIDTH=W-96  # 42 pt margins plus the frame's 6 pt padding on each side.
 
 def p(text,style='BodyText'):
     text=escape(str(text));text=re.sub(r'\*\*(.*?)\*\*',r'<b>\1</b>',text)
     return Paragraph(text,styles[style])
 def heading(text):return p(text,'Heading1')
+
 def table(df,width=WIDTH,first=140,formats=None):
-    df=df.copy();formats=formats or {}
-    rows=[[p(c.replace('_',' '),'Cell') for c in df.columns]]
-    for _,row in df.iterrows():
-        out=[]
-        for col,x in row.items():
+    labels={'CI_low':'95% CI low','CI_high':'95% CI high','A':'Model A','B':'Model B',
+            'p':'p-value','ROC_AUC':'ROC-AUC','PR_AUC':'PR-AUC','LogLoss':'Log-loss',
+            'A_only_correct':'Only A correct','B_only_correct':'Only B correct',
+            'Log_predictive_BF_A_over_B':'Log predictive BF (A/B)'}
+    headers=[labels.get(c,c.replace('_',' ')) for c in df.columns]
+    rendered=[]
+    for row in df.itertuples(index=False,name=None):
+        values=[]
+        for x in row:
             if isinstance(x,(float,np.floating)):
-                x=f'{x:.3g}' if col.lower().endswith('p') or 'Holm' in col else f'{x:.4f}'
-            out.append(p(x,'Cell'))
-        rows.append(out)
-    widths=[first]+[(width-first)/(len(df.columns)-1)]*(len(df.columns)-1) if len(df.columns)>1 else [width]
+                x=f'{x:.3g}' if 0 < abs(x) < .001 else f'{x:.4f}'
+            values.append(str(x))
+        rendered.append(values)
+    # Reserve room for actual words/numbers first, then share remaining width
+    # according to each column's longest entry. Long model labels wrap at spaces.
+    floor=[];ideal=[]
+    for i,header in enumerate(headers):
+        entries=[(header,'ReportSansBold')]+[(r[i],'ReportSans') for r in rendered]
+        measure=lambda t,f:pdfmetrics.stringWidth(t,f,9.5)
+        floor.append(9+max(measure(w,f) for t,f in entries for w in t.split()))
+        ideal.append(9+max(measure(t,f) for t,f in entries))
+    remaining=width-sum(floor)
+    weights=[max(7,min(135,b-a)) for a,b in zip(floor,ideal)]
+    widths=[a+remaining*w/sum(weights) for a,w in zip(floor,weights)]
+    rows=[[p(t,'Column') for t in headers]]
+    numeric=[pd.api.types.is_numeric_dtype(df[c]) for c in df.columns]
+    rows.extend([[p(t,'Number' if n else 'Cell') for t,n in zip(row,numeric)] for row in rendered])
     t=Table(rows,colWidths=widths,repeatRows=1,hAlign='LEFT')
-    t.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#dce8f1')),('VALIGN',(0,0),(-1,-1),'TOP'),('LINEBELOW',(0,0),(-1,0),.5,colors.grey),('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,colors.HexColor('#f5f7f9')]),('LEFTPADDING',(0,0),(-1,-1),4),('RIGHTPADDING',(0,0),(-1,-1),4),('BOTTOMPADDING',(0,0),(-1,-1),5)]))
+    t.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#dce8f1')),
+        ('VALIGN',(0,0),(-1,-1),'MIDDLE'),('LINEBELOW',(0,0),(-1,0),.6,colors.grey),
+        ('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,colors.HexColor('#f2f5f7')]),
+        ('LEFTPADDING',(0,0),(-1,-1),4),('RIGHTPADDING',(0,0),(-1,-1),4)]))
     return t
+
+def summarize_comparison(story, full, selected_names, appendix, existing=False):
+    """Place the full comparison and its caption together in the appendix."""
+    for idx, item in enumerate(story):
+        if not isinstance(item, Table) or len(item._cellvalues) != len(full) + 1:
+            continue
+        if [row[0].getPlainText() for row in item._cellvalues[1:]] != full.Model.tolist():
+            continue
+        caption = story[idx+1]
+        assert isinstance(caption, Paragraph) and caption.style.name == 'Caption2'
+        summary = full.set_index('Model').loc[list(dict.fromkeys(selected_names))].reset_index()
+        story[idx:idx+2] = [table(summary), p(
+            f"Selected comparisons on the same 390 test documents. Lower log-loss and higher F1 are better. See {appendix} for every candidate.", 'Caption2')]
+        if existing:
+            # Appendices E/F already contain every score; preserve the table notes.
+            story[idx+2:idx+2] = [p("Feature counts exclude the intercept. Every final fit converged. The full tables also report precision, recall, average precision and Brier score.", "Caption2")]
+            if isinstance(story[idx+3],PageBreak):
+                del story[idx+3]
+        else:
+            story.extend([PageBreak(),heading(appendix),item,caption])
+        return
+    raise ValueError(f'Complete comparison missing for {appendix}')
 
 def figure(name,caption,maxheight=430):
     path=ROOT/'figures'/f'{name}.png';im=PILImage.open(path);w,h=im.size;scale=min(WIDTH/w,maxheight/h)
-    return [Image(str(path),width=w*scale,height=h*scale),p(caption,'Caption2')]
+    return [KeepTogether([Image(str(path),width=w*scale,height=h*scale),p(caption,'Caption2')])]
 
 def footer(canvas,doc):
     canvas.setFont('DejaVu',8);canvas.setFillColor(colors.grey);canvas.drawString(42,24,'MMSA • revised exploratory analysis');canvas.drawRightString(W-42,24,str(doc.page))
+class NavigableReport(SimpleDocTemplate):
+    def afterFlowable(self, flowable):
+        if isinstance(flowable, Paragraph) and flowable.style.name == 'Heading1':
+            label=flowable.getPlainText()
+            key=f'section-{self.seq.nextf("reportsection")}'
+            self.canv.bookmarkPage(key)
+            self.canv.addOutlineEntry(label,key,level=0)
+
 def build(num,title,story):
     front=[p(f'Practical Assignment {num}','Title'),p(title,'Title'),p('Maksim Kostromitin and Majed Naser'),p('Methods and Models for Multivariate Data Analysis'),Spacer(1,12)]
-    SimpleDocTemplate(str(ROOT/f'Lab{num}_Report.pdf'),pagesize=A4,rightMargin=42,leftMargin=42,topMargin=40,bottomMargin=42).build(front+story,onFirstPage=footer,onLaterPages=footer)
+    NavigableReport(str(ROOT/f'Lab{num}_Report.pdf'),pagesize=A4,rightMargin=42,leftMargin=42,topMargin=40,bottomMargin=42).build(front+story,onFirstPage=footer,onLaterPages=footer)
 
 def read(name):return pd.read_csv(ROOT/'results'/name)
 def conclusion(i):return json.loads((ROOT/'results'/f'lab{i}_conclusion.json').read_text())['text']
@@ -86,6 +151,7 @@ story += [PageBreak(),heading("Appendix E What differs between the two classes")
           p(f"Generated excerpts average {cliche.Generated_mean:.1f} predefined cliché matches versus {cliche.Human_mean:.1f} for human excerpts. Legal-reference matches average {refs.Generated_mean:.1f} and {refs.Human_mean:.1f}, respectively. The extraction rules count substrings and citation-like patterns, so these contrasts describe this collection and its genres. For binary variables the mean is the proportion with the feature present."),
           table(class_means.reset_index(),first=165),
           p("Table E1. Original training class means. Undefined values are omitted feature by feature. Read these means alongside the medians, quartiles and skewness in Appendix A, especially for ratios affected by PDF extraction.","Caption2")]
+summarize_comparison(story,r1[cols],['Raw converged','Scaling only',s1['winner'],'Full yeo-johnson'],'Appendix F Complete univariate comparison')
 build(1,'Univariate data quality and logistic classification',story)
 
 bn=json.loads((ROOT/'results/lab2_network.json').read_text())
@@ -102,7 +168,7 @@ build(2,'Multivariate dependencies and feature engineering',story)
 pair=read('paired_tests.csv');boot=read('paired_bootstrap.csv');bayes=read('bayesian_comparison.csv');mc=read('mcnemar.csv')
 story=[heading('1 Introduction and evaluation scope'),p(intro),p(protocol),p(f'The training-selected finalists are {s1["winner"]} and {s2["winner"]}. We retain all trained candidates. F1 uses threshold 0.5; ROC-AUC measures ranking; log-loss and Brier score assess probabilistic predictions. Model choice uses training log-loss, not favorable test significance.'),heading('2 Hypotheses and uncertainty'),p('Friedman H0: equal performance-rank distributions across matched blocks. Nemenyi tests pairwise rank differences after omnibus rejection. Paired t-test H0: mean paired difference is zero. Wilcoxon H0: a symmetric paired-difference distribution centered at zero. All tests are two-sided at alpha 0.05. Ten stratified blocks of the same holdout follow the assignment instruction; they are not ten external datasets or refitted models.'),p('Holm correction covers the full reported t/Wilcoxon family across all three metrics and declared comparisons. Nemenyi adjusts its own all-model rank family. A nonsignificant Shapiro diagnostic does not establish normality. Effect sizes and paired intervals must accompany p-values.'),PageBreak(),heading('3 Classical metrics'),table(allm[cols]),p('Table 1. All trained candidates on the identical test IDs. Feature counts exclude the intercept; all solvers converged. Full eight-metric results are in results/all_metrics.csv.','Caption2'),PageBreak(),heading('4 Omnibus and paired tests'),table(read('friedman.csv'),first=150),p('Table 2. Omnibus Friedman results. Rejection means some models differ, not that every proposed improvement works.','Caption2'),table(pair[['Metric','A','B','Mean_difference','t_Holm','Wilcoxon_Holm']],first=65),p('Table 3. Paired effects and family-adjusted p-values. Raw statistics and p-values appear in Appendix A and the notebook. Negative differences favor A only for loss metrics; the block tests use negative log-loss, so positive is better for all three here.','Caption2'),PageBreak(),heading('5 Additional robustness checks'),p('We use 5,000 paired document bootstrap resamples for pointwise 95% percentile intervals. Each resample uses the same documents for both models. These intervals describe finite-test uncertainty conditional on fitted models, not the entire training-selection process. Exact McNemar tests assess equal discordant error probabilities at the fixed threshold; Holm correction covers those comparisons.'),table(boot[['A','B','Metric','Difference','CI_low','CI_high']],first=100),p('Table 4. Paired bootstrap intervals. For LogLoss, negative A−B favors A. These are exploratory pointwise intervals, not simultaneous bounds.','Caption2'),Spacer(1,10),table(mc,first=100),PageBreak(),heading('6 Bayesian model comparison'),p('We fit Bayesian logistic counterparts of the two frozen representations, using the same original training observations for both. Independent zero-mean Gaussian coefficient priors have SD 1, 2.5 or 5; intercept SD is 5. Laplace integration includes the Gaussian prior normalizer and full posterior Hessian determinant. MAP convergence and gradient checks are enforced.'),p('Conditional predictive log evidence is log p(y_train,y_test | X,M) minus log p(y_train | X,M). Subtracting these across models gives the log predictive Bayes factor. This accounts approximately for parameter uncertainty and differs from the original point-estimate likelihood ratio. The model representations are conditioned on training-derived selection and transformations; selection uncertainty is not integrated out. Results on the previously inspected holdout remain exploratory.'),table(bayes[['Prior_SD','A_parameters','B_parameters','A_log_predictive','B_log_predictive','Log_predictive_BF_A_over_B']],first=65),p('Table 5. Positive log predictive BF favors the multivariate Bayesian counterpart; negative favors univariate. Parameter counts include the intercept. Prior sensitivity limits any unqualified evidence claim.','Caption2')] + figure('lab3_bayes_revised','Figure 1. Sensitivity of the approximate predictive evidence ratio to coefficient prior width.',260)
 story += [PageBreak(),heading('7 Training split sensitivity and conclusion'),table(read('training_sensitivity.csv').groupby('Model')[['LogLoss','F1','ROC_AUC']].agg('mean').reset_index()),p('Table 6. Frozen finalist configurations refitted on ten additional training-only folds (seeds 17 and 83). These use overlapping training data and are not independent confirmatory replications; no naive significance test is applied to them.','Caption2'),p(conclusion(3)),p('The strongest remaining limitation is data provenance and scope: source processes may predict class, and the same holdout informed earlier development. New documents from independently collected sources and unseen generators are needed for external confirmation. Failure to establish significance is not proof of equal performance.'),p(refs),PageBreak(),heading('Appendix A Test statistics and raw p values'),table(pair[['Metric','A','B','t_statistic','t_p','Wilcoxon_statistic','Wilcoxon_p']],first=60),PageBreak(),heading('Appendix B Subgroup performance'),table(read('subgroup_metrics.csv'),first=100),p('Each source contains one class, so within-source ROC-AUC is undefined. Accuracy therefore corresponds to recall of that source’s class. These small subgroups provide descriptive diagnostics.','Caption2'),PageBreak(),heading('Appendix C Paired block distributions')] + figure('lab3_tests_revised','Block distributions and Nemenyi p-values. Full all-model matrices are exported as CSV.',400)
-story += [PageBreak(),heading('Appendix D Retrospective original claim audit'),p('The original commit’s saved predictions are compared separately against each other and the revised scaling-only control. These are retrospective checks, not a basis for changing the current training-selected model.'),table(read('original_paired_tests.csv')[['Metric','A','B','Mean_difference','t_Holm','Wilcoxon_Holm']],first=65),Spacer(1,10),table(read('original_bootstrap.csv')[['A','B','Metric','Difference','CI_low','CI_high']],first=105),PageBreak(),heading('Appendix E Complete threshold metrics'),table(allm[['Model','Accuracy','Precision','Recall','F1']],first=150),PageBreak(),heading('Appendix F Complete probability metrics'),table(allm[['Model','ROC_AUC','PR_AUC','LogLoss','Brier']],first=150)]
+story += [PageBreak(),heading('Appendix D Retrospective original claim audit'),p('The original commit’s saved predictions are compared separately against each other and the revised scaling-only control. These are retrospective checks, not a basis for changing the current training-selected model.'),table(read('original_paired_tests.csv')[['Metric','A','B','Mean_difference','t_Holm','Wilcoxon_Holm']],first=65),Spacer(1,10),table(read('original_bootstrap.csv')[['A','B','Metric','Difference','CI_low','CI_high']],first=105),PageBreak(),heading('Appendix E Complete threshold metrics'),table(allm[['Model','Features','Accuracy','Precision','Recall','F1']],first=150),PageBreak(),heading('Appendix F Complete probability metrics'),table(allm[['Model','ROC_AUC','PR_AUC','LogLoss','Brier']],first=150)]
 # Put the scientific interpretation alongside the main tests, ahead of the appendices.
 legacy = read('original_bootstrap.csv')
 old_loss = legacy[(legacy.B=='Original full univariate') & (legacy.Metric=='LogLoss')].iloc[0]
@@ -123,7 +189,11 @@ pos = next(i for i,item in enumerate(story) if getattr(item,'text','')=='7 Train
 story.insert(pos+1,p(interpretation))
 insert_section(story,'1 Introduction and evaluation scope','Model recommendation',notes[2][:1])
 insert_section(story,'7 Training split sensitivity and conclusion','How performance changes by source',notes[2][1:],[table(source_loss),p('Log-loss when each training source is withheld. Lower values are better.','Caption2')])
+summarize_comparison(story,allm[cols],['Raw converged','Scaling only',s1['winner'],s2['winner'],'Combined'],'Appendices E and F',existing=True)
 build(3,'Comparative evaluation and uncertainty',story)
+
+if '--reports-only' in sys.argv:
+    sys.exit(0)
 
 # README is generated from verified results, never from hand-copied metric values.
 focus=list(dict.fromkeys(['Raw converged','Scaling only',s1['winner'],s2['winner'],'Full yeo-johnson']))
