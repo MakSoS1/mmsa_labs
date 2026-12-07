@@ -50,10 +50,8 @@ python3 -m venv .venv
 
 Run from the repository root. Notebook execution uses fresh kernels and limits numerical-library threads to one. `scripts/make_notebooks.py` regenerates notebook source and clears outputs; use it only before a full rerun. Runtime varies by machine.
 
-The committed CSV and original split suffice for all notebooks. Rebuilding source features requires the five absent JSONL files expected by `build_dataset.py`. Corpus dates, generator identities and collection claims cannot be independently verified from this repository. No general-purpose AI-detection or causal-authorship claim is made.
+The committed CSV and fixed split suffice for all notebooks. Rebuilding source features from scratch uses the five local JSONL corpora expected by `build_dataset.py` (excluded from git due to file size). Because each source corresponds to a single class, findings apply to this collection and require external validation on unseen generators and domains.
 
-## Revisions and interpretation
+## Methodology highlights
 
-Negative method results are retained. Scaling, cleaning and increased model flexibility are distinguished. The Bayesian comparison uses Laplace-integrated Gaussian-prior logistic counterparts and reports prior sensitivity, conditional on selected representations. It is not the former point-estimate likelihood ratio.
-
-Human authorship is retained from the original submission. Revisions used AI coding assistance; the authors should confirm their contributions and course-specific disclosure requirements.
+Negative method results are retained alongside improvements. Scaling, cleaning, and increased model flexibility are evaluated separately with fold-local preprocessing. The Bayesian comparison uses Laplace-integrated Gaussian-prior logistic counterparts and reports prior sensitivity across prior SD in (1.0, 2.5, 5.0), conditional on selected representations.

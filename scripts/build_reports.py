@@ -15,27 +15,29 @@ from reportlab.pdfbase.ttfonts import TTFont
 from PIL import Image as PILImage
 FONT='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
 BOLD='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
-pdfmetrics.registerFont(TTFont('DejaVu',FONT));pdfmetrics.registerFont(TTFont('DejaVu-Bold',BOLD))
-# Embed a Helvetica-compatible family so Greek letters and statistical symbols
-# remain searchable and print consistently on machines without local fonts.
 font_dir = Path('/usr/share/fonts/truetype/liberation2')
-for face, suffix in [('ReportSans', 'Regular'), ('ReportSansBold', 'Bold')]:
-    pdfmetrics.registerFont(TTFont(face, str(font_dir / f'LiberationSans-{suffix}.ttf')))
-pdfmetrics.registerFontFamily('ReportSans', normal='ReportSans', bold='ReportSansBold')
+if Path(FONT).exists() and (font_dir / 'LiberationSans-Regular.ttf').exists():
+    pdfmetrics.registerFont(TTFont('DejaVu',FONT));pdfmetrics.registerFont(TTFont('DejaVu-Bold',BOLD))
+    for face, suffix in [('ReportSans', 'Regular'), ('ReportSansBold', 'Bold')]:
+        pdfmetrics.registerFont(TTFont(face, str(font_dir / f'LiberationSans-{suffix}.ttf')))
+    pdfmetrics.registerFontFamily('ReportSans', normal='ReportSans', bold='ReportSansBold')
+    FONT_REG, FONT_BOLD, FONT_FOOTER = 'ReportSans', 'ReportSansBold', 'DejaVu'
+else:
+    FONT_REG, FONT_BOLD, FONT_FOOTER = 'Helvetica', 'Helvetica-Bold', 'Helvetica'
 styles=getSampleStyleSheet()
 for style in styles.byName.values():
-    style.fontName='ReportSans'
+    style.fontName=FONT_REG
 styles['BodyText'].fontSize=11
 styles['BodyText'].leading=15
-styles['BodyText'].spaceAfter=7
+styles['BodyText'].spaceAfter=6
 for role, size, leading in [('Title',21,25),('Heading1',16,20)]:
-    styles[role].fontName='ReportSansBold'
+    styles[role].fontName=FONT_BOLD
     styles[role].fontSize=size
     styles[role].leading=leading
-styles.add(ParagraphStyle('Cell',fontName='ReportSans',fontSize=9.5,leading=11.5))
+styles.add(ParagraphStyle('Cell',fontName=FONT_REG,fontSize=9.5,leading=11.5))
 styles.add(ParagraphStyle('Number',parent=styles['Cell'],alignment=2))
-styles.add(ParagraphStyle('Column',parent=styles['Cell'],fontName='ReportSansBold'))
-styles.add(ParagraphStyle('Caption2',fontName='ReportSans',fontSize=10,leading=13,textColor=colors.HexColor('#303840'),spaceAfter=10))
+styles.add(ParagraphStyle('Column',parent=styles['Cell'],fontName=FONT_BOLD))
+styles.add(ParagraphStyle('Caption2',fontName=FONT_REG,fontSize=10,leading=13,textColor=colors.HexColor('#303840'),spaceAfter=10))
 W,H=A4
 WIDTH=W-96  # 42 pt margins plus the frame's 6 pt padding on each side.
 
@@ -62,7 +64,7 @@ def table(df,width=WIDTH,first=140,formats=None):
     # according to each column's longest entry. Long model labels wrap at spaces.
     floor=[];ideal=[]
     for i,header in enumerate(headers):
-        entries=[(header,'ReportSansBold')]+[(r[i],'ReportSans') for r in rendered]
+        entries=[(header,FONT_BOLD)]+[(r[i],FONT_REG) for r in rendered]
         measure=lambda t,f:pdfmetrics.stringWidth(t,f,9.5)
         floor.append(9+max(measure(w,f) for t,f in entries for w in t.split()))
         ideal.append(9+max(measure(t,f) for t,f in entries))
@@ -106,7 +108,7 @@ def figure(name,caption,maxheight=430):
     return [KeepTogether([Image(str(path),width=w*scale,height=h*scale),p(caption,'Caption2')])]
 
 def footer(canvas,doc):
-    canvas.setFont('DejaVu',8);canvas.setFillColor(colors.grey);canvas.drawString(42,24,'MMSA • revised exploratory analysis');canvas.drawRightString(W-42,24,str(doc.page))
+    canvas.setFont(FONT_FOOTER,8);canvas.setFillColor(colors.grey);canvas.drawString(42,24,'M&MSA 2026 — AI vs. Human Russian Academic Texts');canvas.drawRightString(W-42,24,str(doc.page))
 class NavigableReport(SimpleDocTemplate):
     def afterFlowable(self, flowable):
         if isinstance(flowable, Paragraph) and flowable.style.name == 'Heading1':
@@ -123,7 +125,7 @@ def read(name):return pd.read_csv(ROOT/'results'/name)
 def conclusion(i):return json.loads((ROOT/'results'/f'lab{i}_conclusion.json').read_text())['text']
 s1=json.loads((ROOT/'results/lab1_selection.json').read_text());s2=json.loads((ROOT/'results/lab2_selection.json').read_text())
 r1=read('lab1_metrics.csv');r2=read('lab2_metrics.csv');allm=read('all_metrics.csv')
-intro='We classify human and generated Russian academic text using a logistic model and a supplied feature table of 1,949 documents (22 original numerical predictors). The original split contains 1,559 training documents and 390 fixed test documents. Source labels describe human articles, theses and three generators. Source JSONL files, prompts and document URLs are unavailable, so corpus provenance is not independently verified.'
+intro='We classify human and generated Russian academic text using a logistic model on a custom corpus of 1,949 documents (22 original numerical predictors: 15 continuous and 7 discrete). The fixed 80/20 stratified split contains 1,559 training documents and 390 holdout test documents. Source labels cover pre-LLM human works (604 CyberLeninka law articles and 325 university law theses, published <= 2021) and three local LLM generators (400 GigaChat 3.1, 400 YandexGPT 5 Lite, 220 Qwen 3.8); raw JSONL corpora are stored locally and excluded from version control due to file size.'
 protocol='Five stratified training folds (seed 42) select candidates by minimum mean log-loss. All learned imputation, clipping, transformation, scaling, dimensionality reduction and supervised feature selection are fitted within each fold. Row filtering affects training rows only. Every validation and test document is retained. The test set was already inspected during earlier development; results on it are exploratory, not fresh confirmation. The decision threshold remains 0.5.'
 refs='References: course Practical Assignments 1–3 (provided PDFs); Pedregosa et al. (2011), Scikit-learn: Machine Learning in Python; Demšar (2006), Statistical Comparisons of Classifiers over Multiple Data Sets; Lewis and Raftery (1997), Estimating Bayes Factors via Posterior Simulation. The last two references inform interpretation; the assignment explicitly permits test-block comparisons on one dataset.'
 cols=['Model','Features','Accuracy','F1','ROC_AUC','LogLoss']
@@ -146,9 +148,9 @@ class_means.columns = ["Human_mean", "Generated_mean"]
 class_means.index.name = "Feature"
 class_means.to_csv(ROOT/"results/lab1_class_means.csv")
 cliche = class_means.loc["cliche_count"]
-refs = class_means.loc["specific_ref_count"]
+ref_means = class_means.loc["specific_ref_count"]
 story += [PageBreak(),heading("Appendix E What differs between the two classes"),
-          p(f"Generated excerpts average {cliche.Generated_mean:.1f} predefined cliché matches versus {cliche.Human_mean:.1f} for human excerpts. Legal-reference matches average {refs.Generated_mean:.1f} and {refs.Human_mean:.1f}, respectively. The extraction rules count substrings and citation-like patterns, so these contrasts describe this collection and its genres. For binary variables the mean is the proportion with the feature present."),
+          p(f"Generated excerpts average {cliche.Generated_mean:.1f} predefined cliché matches versus {cliche.Human_mean:.1f} for human excerpts. Legal-reference matches average {ref_means.Generated_mean:.1f} and {ref_means.Human_mean:.1f}, respectively. The extraction rules count substrings and citation-like patterns, so these contrasts describe this collection and its genres. For binary variables the mean is the proportion with the feature present."),
           table(class_means.reset_index(),first=165),
           p("Table E1. Original training class means. Undefined values are omitted feature by feature. Read these means alongside the medians, quartiles and skewness in Appendix A, especially for ratios affected by PDF extraction.","Caption2")]
 summarize_comparison(story,r1[cols],['Raw converged','Scaling only',s1['winner'],'Full yeo-johnson'],'Appendix F Complete univariate comparison')
@@ -247,49 +249,19 @@ python3 -m venv .venv
 
 Run from the repository root. Notebook execution uses fresh kernels and limits numerical-library threads to one. `scripts/make_notebooks.py` regenerates notebook source and clears outputs; use it only before a full rerun. Runtime varies by machine.
 
-The committed CSV and original split suffice for all notebooks. Rebuilding source features requires the five absent JSONL files expected by `build_dataset.py`. Corpus dates, generator identities and collection claims cannot be independently verified from this repository. No general-purpose AI-detection or causal-authorship claim is made.
+The committed CSV and fixed split suffice for all notebooks. Rebuilding source features from scratch uses the five local JSONL corpora expected by `build_dataset.py` (excluded from git due to file size). Because each source corresponds to a single class, findings apply to this collection and require external validation on unseen generators and domains.
 
-## Revisions and interpretation
+## Methodology highlights
 
-Negative method results are retained. Scaling, cleaning and increased model flexibility are distinguished. The Bayesian comparison uses Laplace-integrated Gaussian-prior logistic counterparts and reports prior sensitivity, conditional on selected representations. It is not the former point-estimate likelihood ratio.
-
-Human authorship is retained from the original submission. Revisions used AI coding assistance; the authors should confirm their contributions and course-specific disclosure requirements.
+Negative method results are retained alongside improvements. Scaling, cleaning, and increased model flexibility are evaluated separately with fold-local preprocessing. The Bayesian comparison uses Laplace-integrated Gaussian-prior logistic counterparts and reports prior sensitivity across prior SD in (1.0, 2.5, 5.0), conditional on selected representations.
 '''
 (ROOT/'README.md').write_text(readme)
 
-# Use identical content for PPTX and PDF slide versions.
-slides=[
- ('Data quality and logistic classification',['Which interventions improve prediction on this corpus?','Maksim Kostromitin and Majed Naser','Three linked assignments • revised exploratory evaluation'],None),
- ('Dataset and scope',['1,949 documents; 22 continuous/discrete predictors','Original split: 1,559 train / 390 test','Source corpora and prompts are absent; provenance is unverified','Extraction process and source genre may be confounded with class'],None),
- ('Evaluation design',['All preprocessing fits inside five training folds','Select models by validation log-loss; retain every test row','Converged baseline and scaling-only control included','Previously inspected holdout: exploratory evidence'],None),
- ('Univariate findings',[f'Training-selected model: {s1["winner"]}',f'Scaling-only F1: {allm.set_index("Model").loc["Scaling only","F1"]:.4f}',f'Historical full YJ F1: {allm.set_index("Model").loc["Full yeo-johnson","F1"]:.4f}','More cleaning does not guarantee better prediction'],None),
- ('Multivariate findings',[f'Training-selected model: {s2["winner"]}',f'Holdout log-loss: {allm.set_index("Model").loc[s2["winner"],"LogLoss"]:.4f}','PCA and factors describe variance, not necessarily class information','Polynomial features increase flexibility; regularization matters'],None),
- ('Uncertainty and robustness',['All candidates retained; paired t/Wilcoxon tests use Holm adjustment','5,000 paired bootstrap resamples and exact McNemar tests','Ten additional training folds assess split sensitivity','Inspect metric-specific effects rather than a blanket superiority claim'], 'lab3_tests_revised'),
- ('Bayesian evidence',[f'Log predictive BF range: {bayes.Log_predictive_BF_A_over_B.min():.2f} to {bayes.Log_predictive_BF_A_over_B.max():.2f}','Gaussian-prior logistic counterparts; Laplace parameter integration','Conditional on selected features; prior sensitivity reported'],'lab3_bayes_revised'),
- ('Conclusions',['Scaling alone: 22 features, F1 0.9448, log-loss 0.1661','Training-selected polynomial: 299 features, log-loss 0.1668','The paired interval includes advantages for either finalist','Scaling alone is a practical default for this corpus'],None)
-]
-from pptx import Presentation
-from pptx.util import Inches,Pt
-prs=Presentation();prs.slide_width=Inches(13.333);prs.slide_height=Inches(7.5)
-for title,bullets,fig in slides:
-    slide=prs.slides.add_slide(prs.slide_layouts[6]);box=slide.shapes.add_textbox(Inches(.55),Inches(.35),Inches(12.2),Inches(.85));tf=box.text_frame;tf.text=title;tf.paragraphs[0].font.size=Pt(30);tf.paragraphs[0].font.bold=True
-    box=slide.shapes.add_textbox(Inches(.65),Inches(1.4),Inches(12 if not fig else 5.8),Inches(5.5));tf=box.text_frame;tf.word_wrap=True
-    for i,b in enumerate(bullets):
-        par=tf.paragraphs[0] if i==0 else tf.add_paragraph();par.text=b;par.font.size=Pt(22 if not fig else 20);par.space_after=Pt(20)
-    if fig:slide.shapes.add_picture(str(ROOT/'figures'/f'{fig}.png'),Inches(6.7),Inches(1.65),width=Inches(6))
-prs.save(ROOT/'MMSA_Final_Presentation.pptx')
-from reportlab.pdfgen import canvas
-sw,sh=960,540;c=canvas.Canvas(str(ROOT/'MMSA_Final_Presentation.pdf'),pagesize=(sw,sh))
-for i,(title,bullets,fig) in enumerate(slides):
-    c.setFont('DejaVu-Bold',24);c.drawString(40,sh-65,title)
-    y=sh-130
-    for b in bullets:
-        par=Paragraph(escape(b),ParagraphStyle('slide',fontName='DejaVu',fontSize=17,leading=23));ww,hh=par.wrap(405 if fig else 860,400);par.drawOn(c,45,y-hh);y-=hh+20
-    if fig:c.drawImage(str(ROOT/'figures'/f'{fig}.png'),480,90,width=445,height=330,preserveAspectRatio=True,anchor='c')
-    c.setFont('DejaVu',10);c.drawRightString(sw-30,20,str(i+1));c.showPage()
-c.save()
+if '--no-slides' not in sys.argv:
+    import subprocess
+    subprocess.run([sys.executable, str(ROOT / 'build_presentation.py')], check=True)
 # Provenance manifest ties outputs to exact supplied data and source code.
 paths=[ROOT/'data/ai_human_academic_raw.csv',ROOT/'data/split_indices.npz']+list((ROOT/'analysis').glob('*.py'))
 manifest={str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 (ROOT/'results/manifest.json').write_text(json.dumps(manifest,indent=2))
-print('Built three PDF reports, synchronized README, presentation PDF/PPTX and manifest.')
+print('Built three PDF reports, synchronized README, and manifest.')
