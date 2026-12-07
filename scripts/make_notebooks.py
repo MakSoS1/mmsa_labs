@@ -6,6 +6,9 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def notebook(name,cells):
     if len(sys.argv)>1 and name not in sys.argv[1:]: return
+    if name.startswith('Lab3'):
+        cells += [('m', '## Source sensitivity and practical recommendation\nWe withhold each training source in turn, refit the frozen configurations on the other four sources, and compare log-loss on the omitted source.'),
+                  ('c', "from analysis.interpretation import evidence\ninterpretation, cluster_counts, source_loss = evidence()\ndisplay(source_loss.round(4))\nfor paragraph in interpretation[2]:\n    display(Markdown(paragraph))")]
     n=nbf.v4.new_notebook(cells=[nbf.v4.new_markdown_cell(s) if kind=='m' else nbf.v4.new_code_cell(s) for kind,s in cells])
     n.metadata.kernelspec={'display_name':'Python (MMSA)','language':'python','name':'python3'}
     nbf.write(n,ROOT/name)

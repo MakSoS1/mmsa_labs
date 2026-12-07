@@ -66,6 +66,26 @@ cv1=read('lab1_cv_folds.csv').groupby('Model',sort=False).agg(CV_LogLoss=('LogLo
 story=[heading('1 Introduction and evaluation design'),p(intro),p(protocol),heading('2 Univariate methods and justification'),p('Zero imputation makes the raw baseline technically fit-able; the solver must converge. Scaling-only isolates numerical scale effects. Median imputation is robust to tails. A parenthesis-presence indicator encodes structural absence rather than proving MNAR. Iterative imputation is a multivariate benchmark and is excluded from univariate winner selection.'),p('Noise filtering uses fixed heuristic bounds: Cyrillic ratio below 0.70 (including missing), uppercase or comma ratio above 1, or mean sentence length above 150. It flags 36 training rows; it does not prove they are corrupted. Deletion is evaluated as a candidate, not assumed beneficial. For listwise deletion, incomplete training rows are removed but retained-row medians handle incomplete validation/test observations.'),p('Winsorization uses training percentiles 1 and 99; IQR capping uses Q1−1.5 IQR and Q3+1.5 IQR. Log, square-root, shifted Box–Cox and Yeo–Johnson transforms are fitted to training-selected skewed features. Standard, robust and min–max scaling are compared. Character entropy is excluded from power transformation because narrow support can cause unstable powers. Logistic regression does not require normal predictors.'),PageBreak(),heading('3 Training selection and holdout comparison'),p(f'Training CV selected {s1["winner"]}. Selection uses validation log-loss; the winner is not defined by the largest test F1 or by the greatest number of preprocessing steps. Fold SDs are descriptive and not confidence intervals.'),table(cv1),Spacer(1,12),p('Table 1. Complete training-fold comparison. The iterative benchmark does not compete for the univariate winner.','Caption2'),PageBreak(),table(r1[cols]),p('Table 2. Original holdout, n=390. Feature count excludes the intercept. Every candidate converged; no test rows were discarded. Precision, recall, PR-AUC and Brier scores are in the notebook and results CSV.','Caption2'),heading('4 Discussion and conclusion'),p(conclusion(1)),p('Training-only deletion can narrow the observed training distribution relative to the retained holdout. That is a possible explanation for changed performance, not an isolated causal finding. Assignment 3 assesses uncertainty using paired comparisons. No generic AI-detection claim follows from this source mixture.'),p(refs),PageBreak(),heading('Appendix A Descriptive statistics'),table(read('descriptive.csv')[['Feature','Mean','Median','SD','Q1','Q3','Range']],first=125),p('Table A1. Original training data only. Full minima, maxima and counts are in results/descriptive.csv.','Caption2'),PageBreak(),table(read('descriptive.csv')[['Feature','Type','Missing_pct','Skewness','Excess_kurtosis']],first=140),p('Table A2. Missingness, skewness and excess kurtosis. Binary/count distributions are not expected to be normal.','Caption2')]
 for i in range(1,5):story += [PageBreak(),heading(f'Appendix B Predictor distributions {i}')] + figure(f'lab1_distributions_panel_{i}',f'Figure B{i}. Original training distributions, full observed ranges; blue = human, orange = generated. Extreme tails can compress the central distribution; the tables quantify this. Each predictor is also shown in boxplots in the notebook.',550)
 story += [PageBreak(),heading('Appendix C Per variable treatment record'),table(read('lab1_variable_audit.csv')[['Feature','IQR_outlier_pct','MAD_outlier_pct','Selected_clipping','Selected_transform']],first=130),p('Table C1. Original training outlier proportions and the selected pipeline’s treatment. IQR and MAD rules are diagnostics, not proof that a value is erroneous. Complete imputation decisions are in the notebook and CSV.','Caption2'),PageBreak(),heading('Appendix D Transformation diagnostic')] + figure('lab1_qq_revised','Figure C1. Training Q–Q diagnostics before and after the historical full Yeo–Johnson pipeline. Distributional symmetry alone does not establish predictive benefit.',360)
+from analysis.interpretation import evidence
+notes, cluster_sources, source_loss = evidence()
+def insert_section(story, marker, title, paragraphs, extra=None):
+    idx=next(i for i,item in enumerate(story) if getattr(item,'text','')==marker)
+    story[idx:idx]=[heading(title), *[p(t) for t in paragraphs], *(extra or [])]
+insert_section(story,'4 Discussion and conclusion','Reading the feature tails',notes[0])
+# Class summaries provide a reading guide to the 22 distributions. These descriptive
+# contrasts use the original training rows, before imputation or clipping.
+from analysis.core import FEATURES, load_data
+_, training_rows, _ = load_data()
+class_means = training_rows.groupby("is_ai")[FEATURES].mean().T
+class_means.columns = ["Human_mean", "Generated_mean"]
+class_means.index.name = "Feature"
+class_means.to_csv(ROOT/"results/lab1_class_means.csv")
+cliche = class_means.loc["cliche_count"]
+refs = class_means.loc["specific_ref_count"]
+story += [PageBreak(),heading("Appendix E What differs between the two classes"),
+          p(f"Generated excerpts average {cliche.Generated_mean:.1f} predefined cliché matches versus {cliche.Human_mean:.1f} for human excerpts. Legal-reference matches average {refs.Generated_mean:.1f} and {refs.Human_mean:.1f}, respectively. The extraction rules count substrings and citation-like patterns, so these contrasts describe this collection and its genres. For binary variables the mean is the proportion with the feature present."),
+          table(class_means.reset_index(),first=165),
+          p("Table E1. Original training class means. Undefined values are omitted feature by feature. Read these means alongside the medians, quartiles and skewness in Appendix A, especially for ratios affected by PDF extraction.","Caption2")]
 build(1,'Univariate data quality and logistic classification',story)
 
 bn=json.loads((ROOT/'results/lab2_network.json').read_text())
@@ -76,6 +96,7 @@ for title,file,caption in [('Correlation evidence','lab2_pearson_readable','Trai
     story += [PageBreak(),heading('Appendix '+title)] + figure(file,caption,590)
 story += [PageBreak(),heading('Appendix Factor loadings'),table(read('lab2_factor_loadings.csv'),first=140),PageBreak(),heading('Appendix Clustering diagnostics'),table(read('lab2_clusters.csv')),Spacer(1,12)] + figure('lab2_clusters_revised','Training GMM BIC and Ward dendrogram. Cluster counts do not establish authorship categories.',350)
 story += [PageBreak(),heading('Appendix Augmentation subgroup diagnostics'),table(read('lab2_augmentation_subgroups.csv'),first=110),p('Within-source class recall and Wilson intervals on the fixed holdout. Source groups each contain one target class. These are exploratory marginal intervals, not a paired significance test of augmentation.','Caption2')]
+insert_section(story,'5 Training selection','What the factors and clusters represent',notes[1],[table(cluster_sources,first=65),p('Training document counts within each fitted mixture component.','Caption2'),PageBreak()])
 build(2,'Multivariate dependencies and feature engineering',story)
 
 pair=read('paired_tests.csv');boot=read('paired_bootstrap.csv');bayes=read('bayesian_comparison.csv');mc=read('mcnemar.csv')
@@ -100,6 +121,8 @@ interpretation = (
 )
 pos = next(i for i,item in enumerate(story) if getattr(item,'text','')=='7 Training split sensitivity and conclusion')
 story.insert(pos+1,p(interpretation))
+insert_section(story,'1 Introduction and evaluation scope','Model recommendation',notes[2][:1])
+insert_section(story,'7 Training split sensitivity and conclusion','How performance changes by source',notes[2][1:],[table(source_loss),p('Log-loss when each training source is withheld. Lower values are better.','Caption2')])
 build(3,'Comparative evaluation and uncertainty',story)
 
 # README is generated from verified results, never from hand-copied metric values.
@@ -122,6 +145,8 @@ Candidates are selected by five-fold **training** log-loss. All learned preproce
 {md_table(t[cols])}
 
 Selected univariate model: **{s1['winner']}**. Selected multivariate model: **{s2['winner']}**. These labels reflect training validation, not the largest test score.
+
+{notes[2][0]}
 
 {interpretation}
 
@@ -171,7 +196,7 @@ slides=[
  ('Multivariate findings',[f'Training-selected model: {s2["winner"]}',f'Holdout log-loss: {allm.set_index("Model").loc[s2["winner"],"LogLoss"]:.4f}','PCA and factors describe variance, not necessarily class information','Polynomial features increase flexibility; regularization matters'],None),
  ('Uncertainty and robustness',['All candidates retained; paired t/Wilcoxon tests use Holm adjustment','5,000 paired bootstrap resamples and exact McNemar tests','Ten additional training folds assess split sensitivity','Inspect metric-specific effects rather than a blanket superiority claim'], 'lab3_tests_revised'),
  ('Bayesian evidence',[f'Log predictive BF range: {bayes.Log_predictive_BF_A_over_B.min():.2f} to {bayes.Log_predictive_BF_A_over_B.max():.2f}','Gaussian-prior logistic counterparts; Laplace parameter integration','Conditional on selected features; prior sensitivity reported'],'lab3_bayes_revised'),
- ('Conclusions',['Choose preprocessing using validation evidence, not pipeline length','Separate probability quality from threshold-based decisions','Retain negative findings and report uncertainty','External data are needed for independent confirmation'],None)
+ ('Conclusions',['Scaling alone: 22 features, F1 0.9448, log-loss 0.1661','Training-selected polynomial: 299 features, log-loss 0.1668','The paired interval includes advantages for either finalist','Scaling alone is a practical default for this corpus'],None)
 ]
 from pptx import Presentation
 from pptx.util import Inches,Pt
