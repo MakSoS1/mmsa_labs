@@ -1,0 +1,20 @@
+[
+  {
+    "notebook": "Lab1_Univariate.ipynb",
+    "status": "passed",
+    "seconds": 43.51,
+    "code_cells": 5
+  },
+  {
+    "notebook": "Lab2_Multivariate.ipynb",
+    "status": "passed",
+    "seconds": 157.19,
+    "code_cells": 7
+  },
+  {
+    "notebook": "Lab3_Evaluation.ipynb",
+    "status": "passed",
+    "seconds": 31.69,
+    "code_cells": 8
+  }
+]

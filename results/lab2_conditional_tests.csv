@@ -1,0 +1,4 @@
+X,Y,Conditioned_on,Chi2,p,df
+long_word_ratio,is_ai,[],380.1448894914411,2.835215569137031e-83,2
+long_word_ratio,is_ai,['mean_word_len'],7.56340929710782,0.10894549751673388,4
+long_word_ratio,is_ai,"['mean_word_len', 'cliche_count']",10.514016918492961,0.5709606876354507,12

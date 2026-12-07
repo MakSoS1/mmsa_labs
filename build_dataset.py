@@ -3,7 +3,7 @@
 Input: 5 JSONL corpora in ./data/ (CyberLeninka articles, university law theses,
        GigaChat 3.1, YandexGPT 5 Lite, Qwen 3.8).
 Output:
-  - ./data/ai_human_academic_raw.csv   (1,949 rows x 20 columns)
+  - ./data/ai_human_academic_raw.csv   (1,949 rows x 25 columns)
   - ./data/split_indices.npz           (fixed 80/20 stratified train/test split)
 """
 from __future__ import annotations
@@ -121,7 +121,7 @@ def extract_features(text: str) -> dict[str, float]:
     mean_paren_len = float(np.mean([len(p) for p in parens])) if parens else np.nan
 
     return {
-        # Continuous features (12)
+        # Continuous features (15)
         "mean_word_len": float(np.mean(word_lens)) if word_lens else np.nan,
         "long_word_ratio": sum(1 for l in word_lens if l >= 10) / max(1, n_words),
         "mean_sent_len": sent_len_mean,
@@ -149,6 +149,9 @@ def extract_features(text: str) -> dict[str, float]:
 
 
 def main() -> None:
+    missing = [name for name, _, _ in CORPORA if not (DATA_DIR / name).exists()]
+    if missing:
+        raise FileNotFoundError("Source corpora are not included. Missing: " + ", ".join(missing) + ". The notebooks can run from the committed CSV and split without rebuilding them.")
     rng = np.random.default_rng(42)
 
     # First collect AI character lengths for length-matching human excerpts

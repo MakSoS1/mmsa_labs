@@ -1,0 +1,6 @@
+{
+  "commit": "ef08c8446a3ea2b669fde79be9b92a21cf1fd2ca",
+  "artifact": "data/lab2_predictions.npz",
+  "sha256": "3740ed79ec554993ddf1732155d1b74d7db5bc2dc6916cc39c84f40d72d61d83",
+  "purpose": "Retrospective audit of original saved predictions, not revised model selection"
+}

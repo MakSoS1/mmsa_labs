@@ -1,0 +1,3 @@
+{
+  "text": "Training-selected multivariate model **Polynomial C01** has holdout log-loss 0.1668, versus 0.1711 for **IQR median indicator**. F1 is 0.9403 versus 0.9308. F1: paired t Holm p=1, Wilcoxon Holm p=1; ROC_AUC: paired t Holm p=1, Wilcoxon Holm p=1; NegLogLoss: paired t Holm p=1, Wilcoxon Holm p=1. Across the declared prior widths, approximate log predictive Bayes factors range from -2.74 to 11.50; positive values favor the multivariate Bayesian counterpart. These comparisons do not support an automatic progression from more preprocessing to better prediction. Interpret metric-specific paired intervals, corrected tests, and prior sensitivity together. The already-inspected holdout and unverified raw corpus provenance limit confirmatory claims."
+}

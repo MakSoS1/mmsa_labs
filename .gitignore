@@ -13,3 +13,7 @@ build_presentation.py
 exec_notebook.py
 probe_baseline.py
 Speaker_Notes.md
+
+# Runtime caches and logs
+.cache/
+*.log
