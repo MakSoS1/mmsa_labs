@@ -2,7 +2,19 @@
   "edges": [
     [
       "mean_word_len",
-      "long_word_ratio"
+      "specific_ref_count"
+    ],
+    [
+      "specific_ref_count",
+      "digit_ratio"
+    ],
+    [
+      "specific_ref_count",
+      "has_parens"
+    ],
+    [
+      "long_word_ratio",
+      "mean_word_len"
     ],
     [
       "long_word_ratio",
@@ -13,32 +25,20 @@
       "sent_len_std"
     ],
     [
-      "sent_len_std",
-      "specific_ref_count"
-    ],
-    [
-      "specific_ref_count",
-      "digit_ratio"
-    ],
-    [
       "ttr",
       "hapax_ratio"
     ],
     [
       "ttr",
-      "sent_count"
+      "words_per_comma"
     ],
     [
       "hapax_ratio",
       "word_entropy"
     ],
     [
-      "sent_count",
-      "mean_sent_len"
-    ],
-    [
-      "sent_count",
-      "specific_ref_count"
+      "words_per_comma",
+      "comma_rate"
     ],
     [
       "word_entropy",
@@ -54,35 +54,7 @@
     ],
     [
       "word_entropy",
-      "is_ai"
-    ],
-    [
-      "word_entropy",
-      "has_parens"
-    ],
-    [
-      "word_entropy",
-      "cliche_count"
-    ],
-    [
-      "word_entropy",
       "summary_count"
-    ],
-    [
-      "word_entropy",
-      "enum_count"
-    ],
-    [
-      "word_entropy",
-      "sent_count"
-    ],
-    [
-      "comma_rate",
-      "ttr"
-    ],
-    [
-      "words_per_comma",
-      "comma_rate"
     ],
     [
       "digit_ratio",
@@ -91,10 +63,6 @@
     [
       "digit_ratio",
       "upper_ratio"
-    ],
-    [
-      "digit_ratio",
-      "mean_word_len"
     ],
     [
       "digit_ratio",
@@ -118,11 +86,39 @@
     ],
     [
       "has_parens",
+      "sent_count"
+    ],
+    [
+      "has_parens",
       "upper_ratio"
+    ],
+    [
+      "sent_count",
+      "word_entropy"
+    ],
+    [
+      "sent_count",
+      "mean_sent_len"
+    ],
+    [
+      "sent_count",
+      "ttr"
+    ],
+    [
+      "cliche_count",
+      "is_ai"
+    ],
+    [
+      "cliche_count",
+      "enum_count"
     ],
     [
       "is_ai",
       "sent_len_std"
+    ],
+    [
+      "is_ai",
+      "long_word_ratio"
     ],
     [
       "is_ai",
@@ -138,6 +134,10 @@
     ],
     [
       "is_ai",
+      "sent_count"
+    ],
+    [
+      "is_ai",
       "char_entropy"
     ],
     [
@@ -145,40 +145,48 @@
       "nominal_ratio"
     ],
     [
-      "cliche_count",
-      "is_ai"
+      "is_ai",
+      "specific_ref_count"
     ],
     [
-      "cliche_count",
-      "enum_count"
+      "is_ai",
+      "words_per_comma"
+    ],
+    [
+      "enum_count",
+      "ttr"
+    ],
+    [
+      "enum_count",
+      "long_word_ratio"
     ]
   ],
   "blanket": [
     "char_entropy",
     "cliche_count",
     "digit_ratio",
+    "enum_count",
+    "has_parens",
     "has_yo",
     "long_word_ratio",
     "mean_sent_len",
     "mean_word_len",
     "nominal_ratio",
+    "sent_count",
     "sent_len_std",
     "specific_ref_count",
-    "word_entropy"
+    "ttr",
+    "word_entropy",
+    "words_per_comma"
   ],
   "excluded": [
     "comma_rate",
     "cyrillic_ratio",
-    "enum_count",
     "hapax_ratio",
-    "has_parens",
     "has_quotes",
     "mean_paren_len",
-    "sent_count",
     "summary_count",
-    "ttr",
-    "upper_ratio",
-    "words_per_comma"
+    "upper_ratio"
   ],
   "scope": "Associational graph from discretized training variables; not an identified causal graph."
 }

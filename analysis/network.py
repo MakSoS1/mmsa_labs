@@ -17,7 +17,8 @@ def fit_network(a,names,y):
     dag=HillClimbSearch(d).estimate(scoring_method=BIC(d),max_indegree=2,max_iter=500,show_progress=False)
     bn=DiscreteBayesianNetwork(dag.edges());bn.add_nodes_from(d.columns)
     from pgmpy.estimators import BayesianEstimator
-    bn.fit(d,estimator=BayesianEstimator,prior_type='BDeu',equivalent_sample_size=5)
+    cpds=BayesianEstimator(bn,d).get_parameters(prior_type='BDeu',equivalent_sample_size=5)
+    bn.add_cpds(*cpds)
     info={'edges':list(bn.edges()),'blanket':sorted(bn.get_markov_blanket('is_ai')),'excluded':sorted(set(names)-set(bn.get_markov_blanket('is_ai'))),'scope':'Associational graph from discretized training variables; not an identified causal graph.'}
     return bn,info,d
 
